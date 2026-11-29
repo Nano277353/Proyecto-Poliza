@@ -27,6 +27,9 @@ class FiltrosForm(forms.Form):
     atencion = forms.ChoiceField(label='Atención', required=False,
                                 choices=[('todos', 'Todos los casos'), ('requiere', 'Requiere atención'),
                                          ('sin_atencion', 'Sin atención próxima')])
+    tipo_cobro = forms.ChoiceField(label='Tipo de cobro', required=False,
+                                  choices=[('todos', 'Manual y domiciliado'), ('manual', 'Manual (llamar)'),
+                                           ('domiciliado', 'Domiciliado (verificar cargo)')])
 
     def __init__(self, *args, asegurados=(), aseguradoras=(), **kwargs):
         super().__init__(*args, **kwargs)

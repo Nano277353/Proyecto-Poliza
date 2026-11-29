@@ -21,6 +21,7 @@ from operator import itemgetter
 
 TIPOS_FECHA = ('todos', 'renovacion', 'cobranza')
 FILTROS_ATENCION = ('todos', 'requiere', 'sin_atencion')
+TIPOS_COBRO = ('todos', 'manual', 'domiciliado')
 
 
 # ------------------------------------------------------------------ utilidades
@@ -48,6 +49,14 @@ def transformar_con(funcion):
 VENCIDA = 'Vencida sin renovar'
 RENOVACION = 'Atención por renovación'
 COBRANZA = 'Atención por cobranza'
+# El aviso de cobranza dice qué hacer según el tipo de cobro (la marca C del Excel).
+COBRANZA_MANUAL = f'{COBRANZA} · manual: llamar'
+COBRANZA_DOMICILIADA = f'{COBRANZA} · domiciliado: verificar cargo'
+
+
+def motivo_cobranza(tipo_cobro):
+    """Manual = hay que avisar o llamar al cliente; domiciliado = solo verificar el cargo automático."""
+    return COBRANZA_DOMICILIADA if tipo_cobro == 'domiciliado' else COBRANZA_MANUAL
 
 
 def es_dia_habil(inhabiles):
@@ -66,6 +75,7 @@ def motivos_de_atencion(fila, hoy, anticipacion_dias, inhabiles):
 
     * Vencida sin renovar: en vigor y su fecha de fin ya pasó (siempre se avisa).
     * Por renovación / por cobranza: si aplica anticipación y ya llegó la fecha de aviso.
+      El de cobranza indica si es manual (llamar) o domiciliado (verificar el cargo).
     """
     if es_historica(fila):
         return ()
@@ -74,7 +84,8 @@ def motivos_de_atencion(fila, hoy, anticipacion_dias, inhabiles):
     if not fila['aplica_anticipacion']:
         return ()
     llego_aviso = lambda fecha: fecha is not None and hoy >= fecha_atencion(fecha, anticipacion_dias, inhabiles)
-    candidatos = ((fila['fecha_fin'], RENOVACION), (fila['proximo_cobro'], COBRANZA))
+    candidatos = ((fila['fecha_fin'], RENOVACION),
+                  (fila['proximo_cobro'], motivo_cobranza(fila.get('tipo_cobro', 'manual'))))
     return tuple(motivo for fecha, motivo in candidatos if llego_aviso(fecha))
 
 
@@ -138,6 +149,13 @@ def segun_atencion(atencion='todos'):
     }[atencion]
 
 
+def segun_tipo_cobro(tipo_cobro='todos'):
+    """Manual = cobranza que hay que hacer con el cliente; domiciliado = cargo automático."""
+    if tipo_cobro not in TIPOS_COBRO:
+        raise ValueError('El filtro solicitado no es válido.')
+    return (lambda fila: True) if tipo_cobro == 'todos' else (lambda fila: fila['tipo_cobro'] == tipo_cobro)
+
+
 # ------------------------------------------------------------------ orden
 
 def ordenar_por_fecha(filas):
@@ -148,7 +166,7 @@ def ordenar_por_fecha(filas):
 # ------------------------------------------------------------------ cartera
 
 def preparar_cartera(filas, motivos_por_vigencia, tipo='todos', historico=False,
-                     desde=None, hasta=None, atencion='todos'):
+                     desde=None, hasta=None, atencion='todos', tipo_cobro='todos'):
     """Cartera lista para mostrarse: anotar → filtrar → ordenar."""
     if tipo not in TIPOS_FECHA:
         raise ValueError('El filtro solicitado no es válido.')
@@ -157,7 +175,7 @@ def preparar_cartera(filas, motivos_por_vigencia, tipo='todos', historico=False,
     proceso = componer(
         transformar_con(anotar(motivos_por_vigencia, tipo)),
         filtrar_con(todos(en_periodo(historico), con_fecha_proxima, en_rango(desde, hasta),
-                          segun_atencion(atencion))),
+                          segun_atencion(atencion), segun_tipo_cobro(tipo_cobro))),
         ordenar_por_fecha,
     )
     return list(proceso(filas))
