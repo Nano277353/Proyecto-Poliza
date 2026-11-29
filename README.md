@@ -35,16 +35,16 @@ Crea `urdiales.sqlite3` con las tablas de `persistencia/esquema.sql`.
 
 **4. Cargar los datos de ejemplo (300 filas ficticias)**
 ```bash
-python manage.py cargar_demo --indicadores
+python manage.py cargar_demo
 ```
-Debe decir `Filas válidas: 300 · Filas inválidas: 0` y mostrar tres indicadores.
+Debe decir `Filas válidas: 300 · Filas inválidas: 0`. Para cargar el Excel del despacho, o un CSV compartido por el equipo, se usa `python manage.py cargar_demo --archivo ruta\del\archivo.csv`.
 
 **5. Probar y abrir la aplicación**
 ```bash
 python manage.py test
 python manage.py runserver
 ```
-`test` debe terminar en `OK`. Con `runserver` abierto, entra a <http://127.0.0.1:8000/>. Mientras la interfaz no tenga pantallas, Django muestra su página de bienvenida (un cohete); las pruebas confirman que lo demás funciona. Para cerrar el servidor: `Ctrl + C`.
+`test` debe terminar en `OK`. Con `runserver` abierto, entra a <http://127.0.0.1:8000/>: se abre la cartera de pólizas. Para cerrar el servidor: `Ctrl + C`.
 
 La próxima vez solo se activa el entorno (paso 2, segunda o tercera línea) y se corre `runserver`.
 
@@ -137,6 +137,5 @@ flowchart TD
 | `python manage.py cargar_demo` | Carga las 300 filas ficticias (base vacía) |
 | `python manage.py cargar_demo --archivo X.csv` | Carga el Excel exportado a CSV y muestra el reporte |
 | `python manage.py cargar_demo --generar X.csv` | Genera un CSV de ejemplo con las columnas del Excel |
-| `python manage.py cargar_demo --indicadores` | Muestra los indicadores después de cargar |
 | `python manage.py test` | Corre las pruebas |
 | `python manage.py runserver` | Abre la aplicación en <http://127.0.0.1:8000/> |
