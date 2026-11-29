@@ -1,11 +1,11 @@
 """Servicios que unen el SQL con las transformaciones funcionales. Datos ficticios."""
 from datetime import timedelta
 
-from tests.test_persistencia import HOY, BaseSQL
+from tests.test_persistencia import HOY, BaseServicios
 from urdiales_polizas.aplicacion import servicios
 
 
-class CarteraTests(BaseSQL):
+class CarteraTests(BaseServicios):
     def setUp(self):
         super().setUp()
         self.renovar = self.poliza('S-REN', dias_fin=10)

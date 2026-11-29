@@ -1,10 +1,10 @@
 """Cartera: una póliza en vigor que venció sin renovarse requiere atención. Datos ficticios."""
-from tests.test_persistencia import BaseSQL
+from tests.test_persistencia import BaseServicios
 from urdiales_polizas.aplicacion import servicios
 from urdiales_polizas.persistencia import repositorios as repo
 
 
-class VencidasSinRenovarTests(BaseSQL):
+class VencidasSinRenovarTests(BaseServicios):
     def ids(self, filtros=None, historico=False):
         return {f['poliza_id']: f for f in servicios.consultar_cartera(filtros, historico=historico)}
 
@@ -29,3 +29,26 @@ class VencidasSinRenovarTests(BaseSQL):
         lejana = self.poliza('VEN-4', dias_fin=200)
         self.assertNotIn(lejana, self.ids({'atencion': 'requiere'}))
         self.assertIn(lejana, self.ids({'atencion': 'sin_atencion'}))
+
+
+class GraciaDeTreintaDiasTests(BaseServicios):
+    """Una vencida sin renovar se queda en la cartera solo durante los 30 días de gracia."""
+
+    def ids(self, filtros=None, historico=False):
+        return {f['poliza_id']: f for f in servicios.consultar_cartera(filtros, historico=historico)}
+
+    def vencida_hace(self, numero, dias):
+        return self.poliza(numero, dias_fin=-dias)
+
+    def test_dentro_de_la_gracia_sigue_en_cartera(self):
+        poliza = self.vencida_hace('GR-30', 30)  # día 30: todavía se puede renovar
+        self.assertIn(poliza, self.ids({'atencion': 'requiere'}))
+        self.assertNotIn(poliza, self.ids(historico=True))
+
+    def test_pasada_la_gracia_va_al_historico(self):
+        poliza = self.vencida_hace('GR-31', 31)
+        self.assertNotIn(poliza, self.ids())
+        historico = self.ids(historico=True)
+        self.assertIn(poliza, historico)
+        self.assertEqual(historico[poliza]['motivos'], ())
+        self.assertTrue(historico[poliza]['es_historica'])
