@@ -140,6 +140,12 @@ class MotivosDeAtencionTests(TestCase):
         self.assertEqual(motivos(vigencia(1, dias_fin=-2, archivada=1)), ())
         self.assertEqual(motivos(vigencia(1, dias_fin=5, estado='cancelada')), ())
 
+    def test_vencida_pasada_la_gracia_ya_no_avisa(self):
+        self.assertEqual(motivos(vigencia(1, dias_fin=-30)), (t.VENCIDA,))
+        self.assertEqual(motivos(vigencia(1, dias_fin=-31)), ())
+        self.assertTrue(t.es_historica(vigencia(1, dias_fin=-31), HOY))
+        self.assertFalse(t.es_historica(vigencia(1, dias_fin=-31)))  # sin fecha de hoy no se juzga el vencimiento
+
     def test_motivos_por_vigencia_solo_las_que_requieren(self):
         filas = (vigencia(1, dias_fin=20), vigencia(2), vigencia(3, dias_fin=-1))
         self.assertEqual(t.motivos_por_vigencia(filas, HOY, 30, INHABILES),

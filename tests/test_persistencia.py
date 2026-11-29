@@ -2,6 +2,7 @@
 
 Datos 100 % ficticios. Se ejecutan con: python manage.py test
 """
+from unittest import mock
 from datetime import date, timedelta
 import os
 from pathlib import Path
@@ -36,6 +37,19 @@ class BaseSQL(TestCase):
         return repo.crear_poliza(self.cliente, self.compania, tipo, vigencia, vehiculos, cobros,
                                  modalidad=modalidad if tipo == 'autos' else None,
                                  descripcion_riesgo='Local ficticio' if tipo == 'danios' else None, **extra)
+
+
+class BaseServicios(BaseSQL):
+    """Como BaseSQL, pero "hoy" es HOY también para los servicios, que leen la fecha del sistema.
+
+    Así las pruebas de la cartera no cambian de resultado según el día en que se ejecutan.
+    """
+
+    def setUp(self):
+        super().setUp()
+        parche = mock.patch('django.utils.timezone.localdate', return_value=HOY)
+        parche.start()
+        self.addCleanup(parche.stop)
 
 
 class DominioTests(BaseSQL):

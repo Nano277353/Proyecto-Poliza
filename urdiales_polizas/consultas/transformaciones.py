@@ -73,11 +73,12 @@ def fecha_atencion(fecha, dias, inhabiles):
 def motivos_de_atencion(fila, hoy, anticipacion_dias, inhabiles):
     """Motivos por los que una vigencia requiere atención, como tupla (puede ser vacía).
 
-    * Vencida sin renovar: en vigor y su fecha de fin ya pasó (siempre se avisa).
+    * Vencida sin renovar: en vigor, su fecha de fin ya pasó y sigue dentro de los
+      DIAS_GRACIA días (siempre se avisa; después pasa al histórico).
     * Por renovación / por cobranza: si aplica anticipación y ya llegó la fecha de aviso.
       El de cobranza indica si es manual (llamar) o domiciliado (verificar el cargo).
     """
-    if es_historica(fila):
+    if es_historica(fila, hoy):
         return ()
     if fila['fecha_fin'] < hoy:
         return (VENCIDA,)
@@ -97,9 +98,21 @@ def motivos_por_vigencia(filas, hoy, anticipacion_dias, inhabiles):
 
 # --------------------------------------------------------------- clasificación
 
-def es_historica(fila):
-    """Histórico = periodos ya renovados o pólizas canceladas."""
-    return bool(fila['archivada']) or fila['estado'] == 'cancelada'
+# Días después del vencimiento en que la aseguradora todavía acepta renovar.
+# Pasado ese plazo la póliza se pierde, así que deja la cartera y va al histórico.
+DIAS_GRACIA = 30
+
+
+def vencida_hace_mas_de_la_gracia(fila, hoy):
+    return hoy is not None and (hoy - fila['fecha_fin']).days > DIAS_GRACIA
+
+
+def es_historica(fila, hoy=None):
+    """Histórico = periodos ya renovados, pólizas canceladas y pólizas que vencieron
+    sin renovarse hace más de DIAS_GRACIA días. Una vencida dentro de la gracia sigue
+    en la cartera como "Vencida sin renovar" para que alguien la renueve o la cancele."""
+    return (bool(fila['archivada']) or fila['estado'] == 'cancelada'
+            or vencida_hace_mas_de_la_gracia(fila, hoy))
 
 
 def fechas_relevantes(fila, tipo='todos'):
@@ -109,11 +122,11 @@ def fechas_relevantes(fila, tipo='todos'):
     return renovacion + cobro
 
 
-def anotar(motivos_por_vigencia, tipo='todos'):
+def anotar(motivos_por_vigencia, tipo='todos', hoy=None):
     """Devuelve una función que crea una fila NUEVA con los datos que usa la pantalla."""
     def _anotar(fila):
         fechas = fechas_relevantes(fila, tipo)
-        historica = es_historica(fila)
+        historica = es_historica(fila, hoy)
         return {
             **fila,
             'id': fila['vigencia_id'],
@@ -166,14 +179,14 @@ def ordenar_por_fecha(filas):
 # ------------------------------------------------------------------ cartera
 
 def preparar_cartera(filas, motivos_por_vigencia, tipo='todos', historico=False,
-                     desde=None, hasta=None, atencion='todos', tipo_cobro='todos'):
+                     desde=None, hasta=None, atencion='todos', tipo_cobro='todos', hoy=None):
     """Cartera lista para mostrarse: anotar → filtrar → ordenar."""
     if tipo not in TIPOS_FECHA:
         raise ValueError('El filtro solicitado no es válido.')
     if desde and hasta and desde > hasta:
         raise ValueError('La fecha inicial debe ser anterior a la final.')
     proceso = componer(
-        transformar_con(anotar(motivos_por_vigencia, tipo)),
+        transformar_con(anotar(motivos_por_vigencia, tipo, hoy)),
         filtrar_con(todos(en_periodo(historico), con_fecha_proxima, en_rango(desde, hasta),
                           segun_atencion(atencion), segun_tipo_cobro(tipo_cobro))),
         ordenar_por_fecha,

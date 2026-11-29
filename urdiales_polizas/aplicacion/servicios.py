@@ -126,12 +126,13 @@ def consultar_cartera(filtros=None, historico=False):
     configuracion = cargar_configuracion()
     filas = repo.filas_cartera(asegurado_id=filtros.get('asegurado_id'),
                               aseguradora_id=filtros.get('aseguradora_id'), historico=historico)
+    hoy = timezone.localdate()
     motivos = transformaciones.motivos_por_vigencia(
-        filas, timezone.localdate(), configuracion['anticipacion_dias'], configuracion['dias_inhabiles'])
+        filas, hoy, configuracion['anticipacion_dias'], configuracion['dias_inhabiles'])
     return transformaciones.preparar_cartera(
         filas, motivos,
         tipo=filtros.get('tipo') or 'todos', historico=historico,
         desde=filtros.get('desde'), hasta=filtros.get('hasta'),
         atencion=filtros.get('atencion') or 'todos',
-        tipo_cobro=filtros.get('tipo_cobro') or 'todos',
+        tipo_cobro=filtros.get('tipo_cobro') or 'todos', hoy=hoy,
     )
