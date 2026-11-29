@@ -1,8 +1,8 @@
 """Casos de uso de las pantallas, apoyados en el repositorio SQLite del proyecto."""
-from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 from urdiales_polizas.configuracion import cargar_configuracion
+from urdiales_polizas.consultas import transformaciones
 from urdiales_polizas.persistencia import repositorios as repo
 
 
@@ -115,53 +115,22 @@ def actualizar_cobro(cobro_id, estado):
     return cobro['poliza_id']
 
 
-def _fecha_atencion(fecha, dias, inhabiles):
-    aviso = fecha - timedelta(days=dias)
-    while aviso.weekday() >= 5 or aviso in inhabiles:
-        aviso -= timedelta(days=1)
-    return aviso
-
-
 def consultar_cartera(filtros=None, historico=False):
-    """Clasifica vigencias actuales e históricas y ordena por fecha próxima."""
+    """Cartera o histórico (RF-06, RF-07, RF-10).
+
+    El SQL trae las filas (declarativo) y las transformaciones puras calculan la
+    atención, filtran y ordenan (funcional). Aquí solo se leen la fecha de hoy y
+    config.toml, que son los datos que cambian de un día a otro.
+    """
     filtros = filtros or {}
-    hoy = timezone.localdate()
     configuracion = cargar_configuracion()
-    tipo = filtros.get('tipo') or 'todos'
-    atencion = filtros.get('atencion') or 'todos'
-    if tipo not in ('todos', 'renovacion', 'cobranza') or atencion not in ('todos', 'requiere', 'sin_atencion'):
-        raise ValueError('El filtro solicitado no es válido.')
-    desde, hasta = filtros.get('desde'), filtros.get('hasta')
-    if desde and hasta and desde > hasta:
-        raise ValueError('La fecha inicial debe ser anterior a la final.')
     filas = repo.filas_cartera(asegurado_id=filtros.get('asegurado_id'),
-                              aseguradora_id=filtros.get('aseguradora_id'), historico=True)
-    resultado = []
-    for fila in filas:
-        # Histórico = periodos ya renovados o pólizas canceladas. Una póliza en vigor
-        # que venció sin renovarse sigue en la cartera: es la que más atención requiere.
-        es_historica = fila['archivada'] or fila['estado'] == 'cancelada'
-        if bool(es_historica) != historico:
-            continue
-        fechas = ([fila['fecha_fin']] if tipo != 'cobranza' else [])
-        if tipo != 'renovacion' and fila['proximo_cobro'] is not None:
-            fechas.append(fila['proximo_cobro'])
-        if not fechas:
-            continue
-        proxima = min(fechas)
-        if (desde and proxima < desde) or (hasta and proxima > hasta):
-            continue
-        motivos = []
-        if not es_historica and fila['fecha_fin'] < hoy:
-            motivos.append('Vencida sin renovar')
-        elif not es_historica and fila['aplica_anticipacion']:
-            for fecha, motivo in ((fila['fecha_fin'], 'Atención por renovación'),
-                                  (fila['proximo_cobro'], 'Atención por cobranza')):
-                if fecha and hoy >= _fecha_atencion(fecha, configuracion['anticipacion_dias'],
-                                                    configuracion['dias_inhabiles']):
-                    motivos.append(motivo)
-        if (atencion == 'requiere' and not motivos) or (atencion == 'sin_atencion' and motivos):
-            continue
-        resultado.append({**fila, 'id': fila['vigencia_id'], 'es_historica': bool(es_historica),
-                          'motivos': motivos, 'fecha_proxima': proxima})
-    return sorted(resultado, key=lambda fila: (fila['fecha_proxima'], fila['numero_poliza']))
+                              aseguradora_id=filtros.get('aseguradora_id'), historico=historico)
+    motivos = transformaciones.motivos_por_vigencia(
+        filas, timezone.localdate(), configuracion['anticipacion_dias'], configuracion['dias_inhabiles'])
+    return transformaciones.preparar_cartera(
+        filas, motivos,
+        tipo=filtros.get('tipo') or 'todos', historico=historico,
+        desde=filtros.get('desde'), hasta=filtros.get('hasta'),
+        atencion=filtros.get('atencion') or 'todos',
+    )

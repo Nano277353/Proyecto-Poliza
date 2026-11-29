@@ -1,0 +1,181 @@
+"""Paradigma funcional: atención, filtros, orden y resúmenes de la cartera (RF-06, RF-07, RF-10, RF-15).
+
+Reglas de estilo de este módulo:
+
+* Funciones puras: el resultado depende solo de los argumentos; no consultan la
+  base, no leen la fecha del sistema y no modifican lo que reciben (cada fila
+  anotada es un diccionario nuevo).
+* Funciones de orden superior: los filtros se construyen como predicados
+  (funciones que devuelven funciones) y se combinan con ``todos``.
+* Composición: ``preparar_cartera`` encadena anotar → filtrar → ordenar con
+  ``componer``, sin variables intermedias ni ciclos con efectos.
+* ``map``, ``filter``, ``sorted`` y ``functools.reduce`` en lugar de acumular a mano.
+
+La fecha de hoy y la configuración (config.toml) llegan como argumentos; quien
+las lee es servicios.py. Así, con los mismos datos, el resultado es siempre el mismo.
+"""
+from datetime import timedelta
+from functools import reduce
+from itertools import count, dropwhile
+from operator import itemgetter
+
+TIPOS_FECHA = ('todos', 'renovacion', 'cobranza')
+FILTROS_ATENCION = ('todos', 'requiere', 'sin_atencion')
+
+
+# ------------------------------------------------------------------ utilidades
+
+def componer(*funciones):
+    """componer(f, g, h)(x) == h(g(f(x))): aplica las funciones de izquierda a derecha."""
+    return lambda valor: reduce(lambda acumulado, funcion: funcion(acumulado), funciones, valor)
+
+
+def todos(*predicados):
+    """Predicado que es verdadero solo si todos los predicados lo son."""
+    return lambda fila: all(predicado(fila) for predicado in predicados)
+
+
+def filtrar_con(predicado):
+    return lambda filas: tuple(filter(predicado, filas))
+
+
+def transformar_con(funcion):
+    return lambda filas: tuple(map(funcion, filas))
+
+
+# --------------------------------------------------------------- atención (RF-10)
+
+VENCIDA = 'Vencida sin renovar'
+RENOVACION = 'Atención por renovación'
+COBRANZA = 'Atención por cobranza'
+
+
+def es_dia_habil(inhabiles):
+    return lambda dia: dia.weekday() < 5 and dia not in inhabiles
+
+
+def fecha_atencion(fecha, dias, inhabiles):
+    """Fecha de aviso: ``dias`` naturales antes; si cae en fin de semana o día
+    inhábil de config.toml, se adelanta al día hábil anterior."""
+    hacia_atras = (fecha - timedelta(days=dias + atras) for atras in count())
+    return next(dropwhile(lambda dia: not es_dia_habil(inhabiles)(dia), hacia_atras))
+
+
+def motivos_de_atencion(fila, hoy, anticipacion_dias, inhabiles):
+    """Motivos por los que una vigencia requiere atención, como tupla (puede ser vacía).
+
+    * Vencida sin renovar: en vigor y su fecha de fin ya pasó (siempre se avisa).
+    * Por renovación / por cobranza: si aplica anticipación y ya llegó la fecha de aviso.
+    """
+    if es_historica(fila):
+        return ()
+    if fila['fecha_fin'] < hoy:
+        return (VENCIDA,)
+    if not fila['aplica_anticipacion']:
+        return ()
+    llego_aviso = lambda fecha: fecha is not None and hoy >= fecha_atencion(fecha, anticipacion_dias, inhabiles)
+    candidatos = ((fila['fecha_fin'], RENOVACION), (fila['proximo_cobro'], COBRANZA))
+    return tuple(motivo for fecha, motivo in candidatos if llego_aviso(fecha))
+
+
+def motivos_por_vigencia(filas, hoy, anticipacion_dias, inhabiles):
+    """{vigencia_id: motivos} solo de las vigencias que requieren atención."""
+    pares = ((fila['vigencia_id'], motivos_de_atencion(fila, hoy, anticipacion_dias, inhabiles)) for fila in filas)
+    return dict(filter(itemgetter(1), pares))
+
+
+# --------------------------------------------------------------- clasificación
+
+def es_historica(fila):
+    """Histórico = periodos ya renovados o pólizas canceladas."""
+    return bool(fila['archivada']) or fila['estado'] == 'cancelada'
+
+
+def fechas_relevantes(fila, tipo='todos'):
+    """Fechas que interesan según el tipo: fin de la vigencia, próximo cobro o ambas."""
+    renovacion = (fila['fecha_fin'],) if tipo != 'cobranza' else ()
+    cobro = (fila['proximo_cobro'],) if tipo != 'renovacion' and fila['proximo_cobro'] is not None else ()
+    return renovacion + cobro
+
+
+def anotar(motivos_por_vigencia, tipo='todos'):
+    """Devuelve una función que crea una fila NUEVA con los datos que usa la pantalla."""
+    def _anotar(fila):
+        fechas = fechas_relevantes(fila, tipo)
+        historica = es_historica(fila)
+        return {
+            **fila,
+            'id': fila['vigencia_id'],
+            'es_historica': historica,
+            'motivos': () if historica else tuple(motivos_por_vigencia.get(fila['vigencia_id'], ())),
+            'fecha_proxima': min(fechas) if fechas else None,
+        }
+    return _anotar
+
+
+# ------------------------------------------------------------------ predicados
+
+def en_periodo(historico):
+    return lambda fila: fila['es_historica'] == historico
+
+
+def con_fecha_proxima(fila):
+    return fila['fecha_proxima'] is not None
+
+
+def en_rango(desde=None, hasta=None):
+    return lambda fila: ((desde is None or fila['fecha_proxima'] >= desde)
+                         and (hasta is None or fila['fecha_proxima'] <= hasta))
+
+
+def segun_atencion(atencion='todos'):
+    if atencion not in FILTROS_ATENCION:
+        raise ValueError('El filtro solicitado no es válido.')
+    return {
+        'todos': lambda fila: True,
+        'requiere': lambda fila: bool(fila['motivos']),
+        'sin_atencion': lambda fila: not fila['motivos'],
+    }[atencion]
+
+
+# ------------------------------------------------------------------ orden
+
+def ordenar_por_fecha(filas):
+    """Fechas más próximas primero; a igual fecha, por número de póliza."""
+    return tuple(sorted(filas, key=itemgetter('fecha_proxima', 'numero_poliza')))
+
+
+# ------------------------------------------------------------------ cartera
+
+def preparar_cartera(filas, motivos_por_vigencia, tipo='todos', historico=False,
+                     desde=None, hasta=None, atencion='todos'):
+    """Cartera lista para mostrarse: anotar → filtrar → ordenar."""
+    if tipo not in TIPOS_FECHA:
+        raise ValueError('El filtro solicitado no es válido.')
+    if desde and hasta and desde > hasta:
+        raise ValueError('La fecha inicial debe ser anterior a la final.')
+    proceso = componer(
+        transformar_con(anotar(motivos_por_vigencia, tipo)),
+        filtrar_con(todos(en_periodo(historico), con_fecha_proxima, en_rango(desde, hasta),
+                          segun_atencion(atencion))),
+        ordenar_por_fecha,
+    )
+    return list(proceso(filas))
+
+
+# ------------------------------------------------------------------ resúmenes (RF-15)
+
+def contar_por(clave, filas):
+    """{valor: cantidad} agrupando por ``clave``, con reduce y sin mutar nada."""
+    return reduce(lambda conteo, fila: {**conteo, fila[clave]: conteo.get(fila[clave], 0) + 1}, filas, {})
+
+
+def resumen_cartera(filas):
+    """Cifras rápidas de una cartera ya preparada."""
+    actuales = tuple(filter(lambda fila: not fila['es_historica'], filas))
+    return {
+        'total': len(actuales),
+        'requieren_atencion': sum(map(lambda fila: bool(fila['motivos']), actuales)),
+        'por_aseguradora': contar_por('aseguradora', actuales),
+        'por_tipo': contar_por('tipo', actuales),
+    }

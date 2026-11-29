@@ -12,7 +12,7 @@ class VencidasSinRenovarTests(BaseSQL):
         vencida = self.poliza('VEN-1', dias_fin=-3)
         filas = self.ids({'atencion': 'requiere'})
         self.assertIn(vencida, filas)
-        self.assertEqual(filas[vencida]['motivos'], ['Vencida sin renovar'])
+        self.assertEqual(filas[vencida]['motivos'], ('Vencida sin renovar',))
         self.assertNotIn(vencida, self.ids(historico=True))
 
     def test_aunque_no_aplique_anticipacion(self):

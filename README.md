@@ -105,12 +105,11 @@ Las rutas están dentro de `urdiales_polizas/`, salvo las marcadas como «raíz�
 | `interfaz/migrations/0001_inicial.py` | Crear la base aplicando `esquema.sql` | Declarativo |
 | `interfaz/migrations/0002_triggers_edicion.py` | Agregar a bases ya creadas los triggers que protegen la corrección de vigencias y cobros | Declarativo |
 | `interfaz/management/commands/cargar_demo.py` | Comando para cargar o generar el CSV | Imperativo |
-| `aplicacion/servicios.py` | Coordinar registros, consultas, renovaciones, cobros y cancelaciones | — |
+| `aplicacion/servicios.py` | Coordinar registros, consultas, renovaciones, cobros y cancelaciones | Estructurado |
 | `dominio/clientes.py` | Asegurados, contactos y medios de contacto | Orientado a objetos |
 | `dominio/polizas.py` | Pólizas de autos y daños, aseguradoras, vigencias y vehículos | Orientado a objetos |
 | `dominio/cobros.py` | Cobros y su estado | Orientado a objetos |
-| `reglas/atencion.py` | Reglas de fechas y anticipación (motor lógico) | Lógico |
-| `consultas/transformaciones.py` | Clasificar, filtrar y ordenar resultados | Funcional |
+| `consultas/transformaciones.py` | Calcular la atención (fechas de aviso), filtrar, ordenar y resumir la cartera con funciones puras | Funcional |
 | `persistencia/esquema.sql` | Tablas, relaciones, restricciones, índices y triggers | Declarativo |
 | `persistencia/repositorios.py` | Guardar y consultar con SQL parametrizado; reconstruye los objetos del dominio | Declarativo |
 | `datos/carga_demo.py` | Leer, limpiar y cargar el CSV del Excel; generar el ejemplo ficticio | Imperativo |
@@ -122,11 +121,9 @@ Las rutas están dentro de `urdiales_polizas/`, salvo las marcadas como «raíz�
 flowchart TD
     UI["interfaz: vistas y formularios"] --> APP["aplicacion/servicios.py"]
     APP --> DOM["dominio: pólizas, vigencias y cobros"]
-    APP --> REG["reglas/atencion.py"]
     APP --> CON["consultas/transformaciones.py"]
     APP --> REP["persistencia/repositorios.py"]
-    TOML["config.toml y configuracion.py"] -.-> REG
-    REG --> DOM
+    TOML["config.toml y configuracion.py"] -.-> APP
     DEMO["datos/carga_demo.py"] --> REP
     REP --> DOM
     REP --> DB[(SQLite: urdiales.sqlite3)]

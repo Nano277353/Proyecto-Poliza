@@ -7,7 +7,7 @@ Las tablas, restricciones y triggers están en esquema.sql. Este módulo:
   Vigencia, Cobro...) al leer, de modo que el dominio vuelve a validar lo
   guardado; si no lo acepta, la transacción se revierte;
 * ofrece las consultas de cartera, búsqueda e indicadores (JOIN y GROUP BY)
-  que usan las capas de consultas, reglas y servicios.
+  que usan las capas de consultas y servicios.
 
 Los errores de la base se convierten en ValueError con mensajes comprensibles.
 """
@@ -576,7 +576,7 @@ def filas_cartera(asegurado_id=None, aseguradora_id=None, tipo=None, estado=None
 
     Por omisión solo trae la vigencia actual de cada póliza; ``historico=True``
     trae también las archivadas. ``proximo_cobro`` es el cobro pendiente más
-    próximo, que usa reglas/atencion.py para el aviso de cobranza.
+    próximo, que usa consultas/transformaciones.py para el aviso de cobranza.
 
     Rango de fechas (``desde`` y ``hasta``, inclusivos; cualquiera puede faltar):
     ``fecha_de='renovacion'`` compara la fecha de fin de la vigencia y
