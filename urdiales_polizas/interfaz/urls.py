@@ -5,6 +5,7 @@ from . import views
 app_name = 'interfaz'
 urlpatterns = [
     path('', views.cartera, name='cartera'),
+    path('buscar/', views.buscar, name='buscar'),
     path('historico/', views.historico, name='historico'),
     path('asegurados/', views.asegurados, name='asegurados'),
     path('asegurados/nuevo/', views.asegurado_formulario, name='asegurado_nuevo'),

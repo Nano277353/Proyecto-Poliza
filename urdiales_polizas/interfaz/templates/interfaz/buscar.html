@@ -1,0 +1,12 @@
+{% extends 'interfaz/base.html' %}
+{% block content %}
+<div class="page-header"><div><p class="eyebrow">BÚSQUEDA GENERAL</p><h1 class="page-title">Buscar</h1><p class="page-subtitle">Por nombre del asegurado, número de póliza o serie del vehículo (también los últimos dígitos).</p></div></div>
+<section class="card filters"><form method="get" class="inline-form"><div class="field"><label for="busqueda">Texto a buscar</label><input type="search" id="busqueda" name="q" value="{{ busqueda }}" placeholder="Ej. 1224, DEMO0012A o García"></div><button class="button secondary" type="submit">Buscar</button></form></section>
+<section class="card"><div class="card-header"><h2>Resultados <span class="badge muted">{{ resultados|length }}</span></h2></div>
+{% if error %}<div class="notice error">{{ error }}</div>
+{% elif muy_corto %}<div class="empty-state"><strong>Escribe al menos 2 caracteres.</strong></div>
+{% elif resultados %}<div class="table-wrap"><table class="data-table"><thead><tr><th scope="col">Resultado</th><th scope="col">Detalle</th></tr></thead><tbody>{% for r in resultados %}<tr><td><a class="text-link" href="{{ r.url }}">{{ r.titulo }}</a></td><td>{{ r.detalle }}</td></tr>{% endfor %}</tbody></table></div>
+{% elif busqueda %}<div class="empty-state"><strong>No hay coincidencias.</strong><p>Prueba con otra parte del nombre, del número de póliza o de la serie.</p></div>
+{% endif %}
+</section>
+{% endblock %}

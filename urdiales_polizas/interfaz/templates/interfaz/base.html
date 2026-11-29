@@ -22,7 +22,14 @@
     <p class="sidebar-note">Clientes, vigencias y cobros<br>en un solo lugar.</p>
   </aside>
   <main class="main" id="contenido">
-    <div class="topbar"><span>CONTROL DE PÓLIZAS</span><span>Urdiales Asesores</span></div>
+    <div class="topbar"><span>CONTROL DE PÓLIZAS</span>
+      <form class="buscador" method="get" action="{% url 'interfaz:buscar' %}" role="search" data-busqueda>
+        <label class="sr-only" for="buscador-general">Buscar por nombre, número de póliza o serie</label>
+        <input type="search" id="buscador-general" name="q" value="{{ busqueda_general|default:'' }}" autocomplete="off"
+               placeholder="Buscar nombre, póliza o serie…" aria-controls="buscador-resultados" aria-expanded="false">
+        <ul class="buscador-resultados" id="buscador-resultados" data-busqueda-resultados hidden></ul>
+      </form>
+      <span>Urdiales Asesores</span></div>
     {% if messages %}<div class="messages" aria-live="polite">{% for message in messages %}<div class="notice {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
     {% block content %}{% endblock %}
   </main>

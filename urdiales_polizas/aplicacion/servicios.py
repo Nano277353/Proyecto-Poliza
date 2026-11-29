@@ -35,6 +35,11 @@ def guardar_asegurado(nombre, contactos, asegurado_id=None):
     return asegurado_id
 
 
+def buscar(texto, limite=20):
+    """Búsqueda por nombre, número de póliza o serie mientras se escribe (RF-13, RF-17)."""
+    return repo.buscar_incremental(texto, limite)
+
+
 def guardar_aseguradora(nombre):
     return repo.crear_aseguradora(nombre)
 

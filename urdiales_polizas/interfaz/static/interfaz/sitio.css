@@ -824,3 +824,72 @@ ul.contact-list {
     padding: 11px 14px;
   }
 }
+
+/* Buscador general (RF-13, RF-17) */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.buscador {
+  position: relative;
+  flex: 0 1 380px;
+}
+.buscador input {
+  width: 100%;
+  border: 1px solid #ccd9df;
+  border-radius: 6px;
+  padding: 8px 10px;
+  color: var(--ink);
+  background: var(--white);
+}
+.buscador-resultados {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  max-height: 360px;
+  overflow-y: auto;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px #17384622;
+}
+.buscador-resultados a {
+  display: block;
+  padding: 8px 10px;
+  border-radius: 6px;
+  text-decoration: none;
+  color: var(--ink);
+}
+.buscador-resultados a:hover,
+.buscador-resultados a:focus-visible {
+  background: var(--teal-light);
+}
+.buscador-resultados strong {
+  display: block;
+  font-weight: 600;
+}
+.buscador-resultados small,
+.buscador-vacio {
+  color: var(--muted);
+  font-size: 12px;
+}
+.buscador-vacio {
+  padding: 8px 10px;
+}
+@media (max-width: 800px) {
+  .topbar > span {
+    display: none;
+  }
+  .buscador {
+    flex: 1 1 auto;
+  }
+}

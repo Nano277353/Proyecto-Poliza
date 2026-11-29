@@ -35,3 +35,72 @@ document.addEventListener("change", (event) => {
   if (event.target.matches('select[name="tipo"]')) mostrarCamposDeSeguro();
 });
 mostrarCamposDeSeguro();
+
+// Búsqueda mientras se escribe (RF-17). Sin JavaScript, el formulario abre /buscar/.
+(() => {
+  const form = document.querySelector("[data-busqueda]");
+  const input = form?.querySelector('input[name="q"]');
+  const lista = form?.querySelector("[data-busqueda-resultados]");
+  if (!form || !input || !lista) return;
+  let espera;
+  let peticion;
+
+  const cerrar = () => {
+    lista.hidden = true;
+    input.setAttribute("aria-expanded", "false");
+  };
+
+  const mostrar = (resultados, mensaje) => {
+    lista.replaceChildren();
+    if (mensaje) {
+      const item = document.createElement("li");
+      item.className = "buscador-vacio";
+      item.textContent = mensaje;
+      lista.append(item);
+    }
+    for (const resultado of resultados) {
+      const item = document.createElement("li");
+      const enlace = document.createElement("a");
+      enlace.href = resultado.url;
+      const titulo = document.createElement("strong");
+      titulo.textContent = resultado.titulo;
+      const detalle = document.createElement("small");
+      detalle.textContent = resultado.detalle;
+      enlace.append(titulo, detalle);
+      item.append(enlace);
+      lista.append(item);
+    }
+    lista.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+  };
+
+  input.addEventListener("input", () => {
+    clearTimeout(espera);
+    const texto = input.value.trim();
+    if (texto.length < 2) {
+      peticion?.abort();
+      cerrar();
+      return;
+    }
+    espera = setTimeout(async () => {
+      peticion?.abort();
+      peticion = new AbortController();
+      const url = `${form.action}?formato=json&q=${encodeURIComponent(texto)}`;
+      try {
+        const respuesta = await fetch(url, { signal: peticion.signal, headers: { Accept: "application/json" } });
+        const datos = await respuesta.json();
+        if (datos.error) mostrar([], datos.error);
+        else mostrar(datos.resultados, datos.resultados.length ? "" : "Sin coincidencias.");
+      } catch (error) {
+        if (error.name !== "AbortError") mostrar([], "No se pudo buscar. Intenta de nuevo.");
+      }
+    }, 250);
+  });
+
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") cerrar();
+  });
+  document.addEventListener("click", (event) => {
+    if (!form.contains(event.target)) cerrar();
+  });
+})();

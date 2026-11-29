@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.db import DatabaseError
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
@@ -56,6 +56,38 @@ def cartera(request):
 
 def historico(request):
     return _cartera(request, es_historico=True)
+
+
+def _resultado_busqueda(fila):
+    """Fila de buscar_incremental lista para mostrarse como enlace."""
+    if fila['poliza_id'] is None:
+        return {'titulo': fila['asegurado'], 'detalle': 'Asegurado sin pólizas registradas',
+                'url': reverse('interfaz:asegurado_detalle', args=[fila['asegurado_id']])}
+    partes = [fila['aseguradora'], 'Autos' if fila['tipo'] == 'autos' else 'Daños']
+    if fila['series']:
+        partes.append(f"Serie {fila['series']}")
+    if fila['estado'] == 'cancelada':
+        partes.append('Cancelada')
+    return {'titulo': f"{fila['numero_poliza']} · {fila['asegurado']}", 'detalle': ' · '.join(partes),
+            'url': reverse('interfaz:poliza_detalle', args=[fila['poliza_id']]) + f"?vigencia={fila['vigencia_id']}"}
+
+
+def buscar(request):
+    """Buscador general: la página completa funciona sin JavaScript y ?formato=json
+    alimenta los resultados mientras se escribe."""
+    texto = request.GET.get('q', '').strip()
+    error = None
+    try:
+        resultados = [_resultado_busqueda(fila) for fila in servicios.buscar(texto)]
+    except (ValueError, DatabaseError) as problema:
+        resultados = []
+        error = str(problema) if isinstance(problema, ValueError) else 'No se pudo consultar la base.'
+    if request.GET.get('formato') == 'json':
+        return JsonResponse({'resultados': resultados, 'error': error}, status=400 if error else 200)
+    return render(request, 'interfaz/buscar.html', {
+        'titulo': 'Buscar', 'seccion': '', 'busqueda': texto, 'resultados': resultados, 'error': error,
+        'muy_corto': 0 < len(texto) < 2,
+    })
 
 
 def asegurados(request):
