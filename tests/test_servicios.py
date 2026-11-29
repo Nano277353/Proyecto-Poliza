@@ -1,0 +1,40 @@
+"""Servicios que unen el SQL con las transformaciones funcionales. Datos ficticios."""
+from datetime import timedelta
+
+from tests.test_persistencia import HOY, BaseSQL
+from urdiales_polizas.aplicacion import servicios
+
+
+class CarteraTests(BaseSQL):
+    def setUp(self):
+        super().setUp()
+        self.renovar = self.poliza('S-REN', dias_fin=10)
+        self.atrasada = self.poliza('S-ATR', dias_fin=200, cobros=[(-40, 'pendiente')])
+        self.tranquila = self.poliza('S-OK', dias_fin=200)
+
+    def ids(self, filas):
+        return [fila['poliza_id'] for fila in filas]
+
+    def test_cartera_marca_motivos(self):
+        cartera = {f['poliza_id']: f for f in servicios.consultar_cartera()}
+        self.assertEqual(cartera[self.renovar]['motivos'], ('Atención por renovación',))
+        self.assertEqual(cartera[self.atrasada]['motivos'], ('Atención por cobranza',))
+        self.assertEqual(cartera[self.tranquila]['motivos'], ())
+
+    def test_filtros(self):
+        self.assertEqual(self.ids(servicios.consultar_cartera({'tipo': 'cobranza'})), [self.atrasada])
+        self.assertEqual(set(self.ids(servicios.consultar_cartera({'atencion': 'requiere'}))),
+                         {self.renovar, self.atrasada})
+        self.assertEqual(self.ids(servicios.consultar_cartera({'hasta': HOY + timedelta(days=15)})),
+                         [self.atrasada, self.renovar])
+
+    def test_filtros_invalidos(self):
+        for filtros in ({'tipo': 'otro'}, {'atencion': 'otra'},
+                        {'desde': HOY + timedelta(days=5), 'hasta': HOY}):
+            with self.assertRaises(ValueError, msg=filtros):
+                servicios.consultar_cartera(filtros)
+
+    def test_aplica_anticipacion_desactivada(self):
+        sin_aviso = self.poliza('S-NOAV', dias_fin=10, aplica_anticipacion=False)
+        cartera = {f['poliza_id']: f for f in servicios.consultar_cartera()}
+        self.assertEqual(cartera[sin_aviso]['motivos'], ())
