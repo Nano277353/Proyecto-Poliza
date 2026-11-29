@@ -113,7 +113,13 @@ class MotivosDeAtencionTests(TestCase):
         self.assertEqual(motivos(vigencia(1, dias_fin=60)), ())
 
     def test_renovacion_y_cobranza_en_orden(self):
-        self.assertEqual(motivos(vigencia(1, dias_fin=10, cobro=5)), (t.RENOVACION, t.COBRANZA))
+        self.assertEqual(motivos(vigencia(1, dias_fin=10, cobro=5)), (t.RENOVACION, t.COBRANZA_MANUAL))
+
+    def test_cobranza_dice_que_hacer_segun_el_tipo_de_cobro(self):
+        self.assertEqual(motivos(vigencia(1, cobro=5, tipo_cobro='manual')),
+                         ('Atención por cobranza · manual: llamar',))
+        self.assertEqual(motivos(vigencia(1, cobro=5, tipo_cobro='domiciliado')),
+                         ('Atención por cobranza · domiciliado: verificar cargo',))
 
     def test_vencida_aunque_no_aplique_anticipacion(self):
         self.assertEqual(motivos(vigencia(1, dias_fin=-2, cobro=-5, aplica_anticipacion=0)), (t.VENCIDA,))

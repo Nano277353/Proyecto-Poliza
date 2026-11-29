@@ -48,6 +48,14 @@ def transformar_con(funcion):
 VENCIDA = 'Vencida sin renovar'
 RENOVACION = 'Atención por renovación'
 COBRANZA = 'Atención por cobranza'
+# El aviso de cobranza dice qué hacer según el tipo de cobro (la marca C del Excel).
+COBRANZA_MANUAL = f'{COBRANZA} · manual: llamar'
+COBRANZA_DOMICILIADA = f'{COBRANZA} · domiciliado: verificar cargo'
+
+
+def motivo_cobranza(tipo_cobro):
+    """Manual = hay que avisar o llamar al cliente; domiciliado = solo verificar el cargo automático."""
+    return COBRANZA_DOMICILIADA if tipo_cobro == 'domiciliado' else COBRANZA_MANUAL
 
 
 def es_dia_habil(inhabiles):
@@ -66,6 +74,7 @@ def motivos_de_atencion(fila, hoy, anticipacion_dias, inhabiles):
 
     * Vencida sin renovar: en vigor y su fecha de fin ya pasó (siempre se avisa).
     * Por renovación / por cobranza: si aplica anticipación y ya llegó la fecha de aviso.
+      El de cobranza indica si es manual (llamar) o domiciliado (verificar el cargo).
     """
     if es_historica(fila):
         return ()
@@ -74,7 +83,8 @@ def motivos_de_atencion(fila, hoy, anticipacion_dias, inhabiles):
     if not fila['aplica_anticipacion']:
         return ()
     llego_aviso = lambda fecha: fecha is not None and hoy >= fecha_atencion(fecha, anticipacion_dias, inhabiles)
-    candidatos = ((fila['fecha_fin'], RENOVACION), (fila['proximo_cobro'], COBRANZA))
+    candidatos = ((fila['fecha_fin'], RENOVACION),
+                  (fila['proximo_cobro'], motivo_cobranza(fila.get('tipo_cobro', 'manual'))))
     return tuple(motivo for fecha, motivo in candidatos if llego_aviso(fecha))
 
 

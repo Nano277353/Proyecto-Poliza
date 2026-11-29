@@ -18,7 +18,7 @@ class CarteraTests(BaseSQL):
     def test_cartera_marca_motivos(self):
         cartera = {f['poliza_id']: f for f in servicios.consultar_cartera()}
         self.assertEqual(cartera[self.renovar]['motivos'], ('Atención por renovación',))
-        self.assertEqual(cartera[self.atrasada]['motivos'], ('Atención por cobranza',))
+        self.assertEqual(cartera[self.atrasada]['motivos'], ('Atención por cobranza · manual: llamar',))
         self.assertEqual(cartera[self.tranquila]['motivos'], ())
 
     def test_filtros(self):
@@ -33,6 +33,11 @@ class CarteraTests(BaseSQL):
                         {'desde': HOY + timedelta(days=5), 'hasta': HOY}):
             with self.assertRaises(ValueError, msg=filtros):
                 servicios.consultar_cartera(filtros)
+
+    def test_cobranza_domiciliada(self):
+        domiciliada = self.poliza('S-DOM', dias_fin=200, tipo_cobro='domiciliado', cobros=[(5, 'pendiente')])
+        cartera = {f['poliza_id']: f for f in servicios.consultar_cartera()}
+        self.assertEqual(cartera[domiciliada]['motivos'], ('Atención por cobranza · domiciliado: verificar cargo',))
 
     def test_aplica_anticipacion_desactivada(self):
         sin_aviso = self.poliza('S-NOAV', dias_fin=10, aplica_anticipacion=False)
