@@ -29,6 +29,17 @@ class CargaDemoTests(TestCase):
         # Un solo * por fila: el mes de la renovación anual.
         self.assertTrue(all(sum("*" in f[mes] for mes in NOMBRES_MESES) == 1 for f in filas))
 
+    def test_ejemplo_con_nombres_de_personas_y_autos(self):
+        filas = list(generar_filas(hoy=HOY))
+        asegurados = {f["Asegurado"] for f in filas}
+        referentes = {f["Recomendó"].split(" / ")[0] for f in filas if f["Recomendó"]}
+        self.assertEqual(len(asegurados), 50)
+        self.assertFalse(asegurados & referentes)  # quien recomienda no es otro asegurado
+        self.assertTrue(all(len(nombre.split()) >= 3 for nombre in asegurados | referentes))
+        textos = [f["Asegurado"] + f["Descripción del auto"] + f["Póliza de daños"] for f in filas]
+        self.assertFalse([t for t in textos if "ficticio" in t.lower()])
+        self.assertTrue(all(f["Correo"].endswith("@example.com") for f in filas if f["Correo"]))
+
     def test_carga_300_filas_y_reintento_no_duplica(self):
         entrada = io.StringIO()
         generar_csv(entrada, hoy=HOY)

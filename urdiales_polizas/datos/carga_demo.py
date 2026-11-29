@@ -592,6 +592,62 @@ def cargar_demostracion(archivo=None, hoy=None):
 
 # --------------------------------------------------------------------------- ejemplo ficticio
 
+# Nombres y bienes inventados para el ejemplo: cualquier parecido con personas reales es coincidencia.
+NOMBRES_DEMO = (
+    "María Fernanda", "José Luis", "Ana Sofía", "Carlos Alberto", "Laura Elena", "Juan Pablo", "Patricia",
+    "Miguel Ángel", "Gabriela", "Jorge Armando", "Daniela", "Ricardo", "Verónica", "Francisco Javier",
+    "Mariana", "Eduardo", "Claudia Ivette", "Roberto", "Alejandra", "Héctor Manuel", "Sandra Luz",
+    "Óscar", "Paola", "Fernando", "Lucía",
+)
+APELLIDOS_DEMO = (
+    "Garza", "Treviño", "Martínez", "González", "Rodríguez", "Hernández", "López", "Cantú", "Villarreal",
+    "Salinas", "Ramírez", "Flores", "Sánchez", "Elizondo", "Guerra", "Cavazos", "Torres", "Morales",
+    "Leal", "Chapa", "Rocha", "Zambrano", "Ortiz", "Peña", "Ibarra", "Medina", "Castillo", "Reyes",
+    "Muñoz", "Benavides",
+)
+AUTOS_DEMO = (
+    "Nissan Versa Sense", "Chevrolet Aveo LS", "Volkswagen Jetta Comfortline", "Toyota Corolla LE",
+    "Kia Rio LX", "Mazda 3 i Sport", "Honda CR-V Turbo", "Hyundai Grand i10", "Ford Ranger XL",
+    "Nissan March Advance", "Volkswagen Tiguan Trendline", "Toyota Hilux Doble Cabina",
+)
+UNIDADES_FLOTILLA_DEMO = ("Nissan NP300 Chasis", "Chevrolet Tornado Van", "Ford Transit Furgón", "Isuzu ELF 400")
+RIESGOS_DEMO = (
+    "Casa habitación", "Local comercial (abarrotes)", "Bodega de almacenamiento", "Consultorio dental",
+    "Oficina administrativa", "Taller mecánico", "Departamento en renta", "Papelería y copias",
+)
+
+
+def _sin_acentos_demo(texto):
+    letras = unicodedata.normalize("NFKD", texto)
+    return "".join(c for c in letras if not unicodedata.combining(c))
+
+
+def nombre_demo(numero, desfase=0):
+    """Nombre completo inventado y estable para el número dado (el mismo número da el mismo nombre)."""
+    i = numero - 1 + desfase * 37
+    nombre = NOMBRES_DEMO[i % len(NOMBRES_DEMO)]
+    paterno = APELLIDOS_DEMO[(i * 7 + 3) % len(APELLIDOS_DEMO)]
+    materno = APELLIDOS_DEMO[(i * 11 + 17) % len(APELLIDOS_DEMO)]
+    if materno == paterno:
+        materno = APELLIDOS_DEMO[(i * 11 + 18) % len(APELLIDOS_DEMO)]
+    return f"{nombre} {paterno} {materno}"
+
+
+def referente_demo(cliente, clientes=50):
+    """Nombre de quien recomendó: distinto de todos los asegurados del ejemplo."""
+    asegurados = {nombre_demo(numero) for numero in range(1, clientes + 1)}
+    desfase = 1
+    while nombre_demo(cliente, desfase) in asegurados:
+        desfase += 1
+    return nombre_demo(cliente, desfase)
+
+
+def correo_demo(nombre, numero):
+    """nombre.apellido##@example.com (example.com está reservado para ejemplos)."""
+    partes = _sin_acentos_demo(nombre).lower().split()
+    return f"{partes[0]}.{partes[-2]}{numero:02d}@example.com"
+
+
 def generar_filas(cantidad=300, hoy=None):
     """Filas ficticias con las mismas columnas y marcas que el Excel del despacho.
 
@@ -635,7 +691,7 @@ def generar_filas(cantidad=300, hoy=None):
                     marcas += " R"
             celdas[NOMBRES_MESES[fecha.month - 1]] = f"{fecha.day}{marcas}"
         comun = {
-            "Asegurado": f"Cliente Ficticio {cliente:03d}",
+            "Asegurado": nombre_demo(cliente),
             "Compañía de seguro": companias[poliza % len(companias)],
             "Año de renovación": str(inicio.year),
             "Número de póliza": f"DEMO{poliza:04d}A",
@@ -643,14 +699,15 @@ def generar_filas(cantidad=300, hoy=None):
             "Forma de pago": forma,
             "Descripción del auto": "", "Modelo": "", "Póliza de daños": "", "Serie": "",
             "Teléfono": "" if cliente % 5 == 0 else f"81{cliente:08d}",
-            "Correo": "" if cliente % 5 == 0 else f"cliente{cliente:03d}@example.com",
-            "Recomendó": f"Referente Ficticio {cliente:03d} / 819{cliente:07d}" if cliente % 4 == 0 else "",
+            "Correo": "" if cliente % 5 == 0 else correo_demo(nombre_demo(cliente), cliente),
+            "Recomendó": f"{referente_demo(cliente)} / 819{cliente:07d}" if cliente % 4 == 0 else "",
             "Cel de quien recomendó": "",
-            "Correo de quien recomendó": f"referente{cliente:03d}@example.com" if cliente % 8 == 0 else "",
+            "Correo de quien recomendó": (correo_demo(referente_demo(cliente), cliente)
+                                          if cliente % 8 == 0 else ""),
             "Estatus": "Cancelada" if poliza % 19 == 0 else "En vigor",
         }
         if tipo == "danios":
-            yield dict(comun, **{"Póliza de daños": f"Local comercial ficticio {poliza:03d}"})
+            yield dict(comun, **{"Póliza de daños": RIESGOS_DEMO[poliza % len(RIESGOS_DEMO)]})
             filas += 1
             continue
         unidades = 2 if poliza % 9 == 2 else 1  # flotilla: mismo número de póliza, un vehículo por fila
@@ -658,7 +715,8 @@ def generar_filas(cantidad=300, hoy=None):
             if filas >= cantidad:
                 return
             yield dict(comun, **{
-                "Descripción del auto": f"Vehículo ficticio {poliza:03d}-{unidad}",
+                "Descripción del auto": (UNIDADES_FLOTILLA_DEMO[(poliza + unidad) % len(UNIDADES_FLOTILLA_DEMO)]
+                                         if unidades > 1 else AUTOS_DEMO[poliza % len(AUTOS_DEMO)]),
                 "Modelo": str(2018 + poliza % 9),
                 "Serie": f"DEMO{poliza:06d}V{unidad}",
             })
