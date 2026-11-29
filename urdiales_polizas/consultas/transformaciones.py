@@ -21,6 +21,7 @@ from operator import itemgetter
 
 TIPOS_FECHA = ('todos', 'renovacion', 'cobranza')
 FILTROS_ATENCION = ('todos', 'requiere', 'sin_atencion')
+TIPOS_COBRO = ('todos', 'manual', 'domiciliado')
 
 
 # ------------------------------------------------------------------ utilidades
@@ -148,6 +149,13 @@ def segun_atencion(atencion='todos'):
     }[atencion]
 
 
+def segun_tipo_cobro(tipo_cobro='todos'):
+    """Manual = cobranza que hay que hacer con el cliente; domiciliado = cargo automático."""
+    if tipo_cobro not in TIPOS_COBRO:
+        raise ValueError('El filtro solicitado no es válido.')
+    return (lambda fila: True) if tipo_cobro == 'todos' else (lambda fila: fila['tipo_cobro'] == tipo_cobro)
+
+
 # ------------------------------------------------------------------ orden
 
 def ordenar_por_fecha(filas):
@@ -158,7 +166,7 @@ def ordenar_por_fecha(filas):
 # ------------------------------------------------------------------ cartera
 
 def preparar_cartera(filas, motivos_por_vigencia, tipo='todos', historico=False,
-                     desde=None, hasta=None, atencion='todos'):
+                     desde=None, hasta=None, atencion='todos', tipo_cobro='todos'):
     """Cartera lista para mostrarse: anotar → filtrar → ordenar."""
     if tipo not in TIPOS_FECHA:
         raise ValueError('El filtro solicitado no es válido.')
@@ -167,7 +175,7 @@ def preparar_cartera(filas, motivos_por_vigencia, tipo='todos', historico=False,
     proceso = componer(
         transformar_con(anotar(motivos_por_vigencia, tipo)),
         filtrar_con(todos(en_periodo(historico), con_fecha_proxima, en_rango(desde, hasta),
-                          segun_atencion(atencion))),
+                          segun_atencion(atencion), segun_tipo_cobro(tipo_cobro))),
         ordenar_por_fecha,
     )
     return list(proceso(filas))

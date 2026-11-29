@@ -7,13 +7,17 @@ from urdiales_polizas.consultas import transformaciones as t
 
 FILAS = (
     {'vigencia_id': 1, 'numero_poliza': 'B', 'fecha_fin': date(2027, 3, 1), 'proximo_cobro': date(2026, 12, 1),
-     'archivada': 0, 'estado': 'en_vigor', 'aseguradora': 'GNP', 'tipo': 'autos', 'asegurado_id': 1},
+     'archivada': 0, 'estado': 'en_vigor', 'aseguradora': 'GNP', 'tipo': 'autos', 'asegurado_id': 1,
+     'tipo_cobro': 'manual'},
     {'vigencia_id': 2, 'numero_poliza': 'A', 'fecha_fin': date(2027, 1, 10), 'proximo_cobro': None,
-     'archivada': 0, 'estado': 'en_vigor', 'aseguradora': 'GNP', 'tipo': 'danios', 'asegurado_id': 2},
+     'archivada': 0, 'estado': 'en_vigor', 'aseguradora': 'GNP', 'tipo': 'danios', 'asegurado_id': 2,
+     'tipo_cobro': 'domiciliado'},
     {'vigencia_id': 3, 'numero_poliza': 'C', 'fecha_fin': date(2026, 6, 1), 'proximo_cobro': None,
-     'archivada': 1, 'estado': 'en_vigor', 'aseguradora': 'Banorte', 'tipo': 'autos', 'asegurado_id': 1},
+     'archivada': 1, 'estado': 'en_vigor', 'aseguradora': 'Banorte', 'tipo': 'autos', 'asegurado_id': 1,
+     'tipo_cobro': 'manual'},
     {'vigencia_id': 4, 'numero_poliza': 'D', 'fecha_fin': date(2027, 2, 1), 'proximo_cobro': None,
-     'archivada': 0, 'estado': 'cancelada', 'aseguradora': 'Afirme', 'tipo': 'autos', 'asegurado_id': 3},
+     'archivada': 0, 'estado': 'cancelada', 'aseguradora': 'Afirme', 'tipo': 'autos', 'asegurado_id': 3,
+     'tipo_cobro': 'manual'},
 )
 MOTIVOS = {1: ('Atención por cobranza',), 3: ('No debe aparecer',)}
 
@@ -61,8 +65,13 @@ class CarteraTests(TestCase):
         self.assertEqual(ids(t.preparar_cartera(FILAS, MOTIVOS, atencion='requiere')), [1])
         self.assertEqual(ids(t.preparar_cartera(FILAS, MOTIVOS, atencion='sin_atencion')), [2])
 
+    def test_tipo_de_cobro(self):
+        self.assertEqual(ids(t.preparar_cartera(FILAS, MOTIVOS, tipo_cobro='manual')), [1])
+        self.assertEqual(ids(t.preparar_cartera(FILAS, MOTIVOS, tipo_cobro='domiciliado')), [2])
+        self.assertEqual(ids(t.preparar_cartera(FILAS, MOTIVOS, atencion='requiere', tipo_cobro='manual')), [1])
+
     def test_filtros_invalidos(self):
-        for argumentos in ({'tipo': 'x'}, {'atencion': 'x'}, {'desde': date(2027, 2, 1), 'hasta': date(2027, 1, 1)}):
+        for argumentos in ({'tipo': 'x'}, {'atencion': 'x'}, {'tipo_cobro': 'efectivo'}, {'desde': date(2027, 2, 1), 'hasta': date(2027, 1, 1)}):
             with self.assertRaises(ValueError):
                 t.preparar_cartera(FILAS, MOTIVOS, **argumentos)
 

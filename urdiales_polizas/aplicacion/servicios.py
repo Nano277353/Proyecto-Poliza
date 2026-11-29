@@ -133,4 +133,5 @@ def consultar_cartera(filtros=None, historico=False):
         tipo=filtros.get('tipo') or 'todos', historico=historico,
         desde=filtros.get('desde'), hasta=filtros.get('hasta'),
         atencion=filtros.get('atencion') or 'todos',
+        tipo_cobro=filtros.get('tipo_cobro') or 'todos',
     )
