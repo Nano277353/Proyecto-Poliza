@@ -138,7 +138,9 @@ def consultar_cartera(filtros=None, historico=False):
                               aseguradora_id=filtros.get('aseguradora_id'), historico=True)
     resultado = []
     for fila in filas:
-        es_historica = fila['archivada'] or fila['estado'] == 'cancelada' or fila['fecha_fin'] < hoy
+        # Histórico = periodos ya renovados o pólizas canceladas. Una póliza en vigor
+        # que venció sin renovarse sigue en la cartera: es la que más atención requiere.
+        es_historica = fila['archivada'] or fila['estado'] == 'cancelada'
         if bool(es_historica) != historico:
             continue
         fechas = ([fila['fecha_fin']] if tipo != 'cobranza' else [])
@@ -150,7 +152,9 @@ def consultar_cartera(filtros=None, historico=False):
         if (desde and proxima < desde) or (hasta and proxima > hasta):
             continue
         motivos = []
-        if not es_historica and fila['aplica_anticipacion']:
+        if not es_historica and fila['fecha_fin'] < hoy:
+            motivos.append('Vencida sin renovar')
+        elif not es_historica and fila['aplica_anticipacion']:
             for fecha, motivo in ((fila['fecha_fin'], 'Atención por renovación'),
                                   (fila['proximo_cobro'], 'Atención por cobranza')):
                 if fecha and hoy >= _fecha_atencion(fecha, configuracion['anticipacion_dias'],
